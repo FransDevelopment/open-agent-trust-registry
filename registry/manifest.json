@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "registry_id": "open-trust-registry",
-  "generated_at": "2026-11-30T01:21:28.259Z",
-  "expires_at": "2026-11-30T13:21:28.259Z",
+  "generated_at": "2026-11-30T10:37:36.391Z",
+  "expires_at": "2026-11-30T22:37:36.391Z",
   "entries": [
     {
       "issuer_id": "agent-passport-system",
@@ -360,6 +360,6 @@
   "signature": {
     "algorithm": "Ed25519",
     "kid": "registry-root-2026-03",
-    "value": "zz0C20pvb9sAKsozQmwJjHlL3VFivy7mlPVOTZeXUijtyvLoDJxHTKv1KmCt6aN3srJiMGmYanlUsbN2FqoCDg"
+    "value": "B2vwGJeKUNw9FY_7WiUvzV7LY19poUCvjDSkDKvmmXnwa6FEYLtxAr4AOHt46tu7qdlEgLrZKiFZ5EddJ9bDDA"
   }
 }
