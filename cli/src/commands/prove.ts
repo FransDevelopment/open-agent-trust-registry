@@ -69,7 +69,7 @@ export const prove = async (options: {
         console.log(`  3. Submit your registration to the trust registry:`);
         console.log(`     npx @open-agent-trust/cli submit --issuer-id ${options.issuerId}\n`);
         console.log(`  The CI pipeline will verify your proof, check your domain,`);
-        console.log(`  and auto-merge if all checks pass.\n`);
+        console.log(`  and auto-merge a new registration if all checks pass (changes to an existing one are merged by a maintainer).\n`);
 
     } catch (error: any) {
         console.error('❌ Failed to generate proof:', error.message);

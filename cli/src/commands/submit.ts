@@ -384,7 +384,7 @@ export const submit = async (options: SubmitOptions) => {
         '---',
         '',
         '*Submitted via `@open-agent-trust/cli submit`. The CI pipeline will automatically verify ',
-        'schema compliance, proof-of-key-ownership, and domain ownership before auto-merging.*'
+        'schema compliance, proof-of-key-ownership, and domain ownership before auto-merging. Changes to an existing registration are merged by a maintainer.*'
     ].join('\n');
 
     try {
@@ -408,7 +408,7 @@ export const submit = async (options: SubmitOptions) => {
         console.log('    1. Validate your issuer JSON schema');
         console.log('    2. Verify your proof-of-key-ownership');
         console.log('    3. Confirm domain ownership via .well-known/agent.json');
-        console.log('    4. Auto-merge if all checks pass ✅\n');
+        console.log('    4. Auto-merge if all checks pass ✅ (a change to an existing registration is merged by a maintainer)\n');
     } catch (err: unknown) {
         // Attempt to clean up the branch on PR creation failure
         try {

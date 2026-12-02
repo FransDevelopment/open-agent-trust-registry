@@ -43,7 +43,7 @@ npx @open-agent-trust/cli prove \
 #    { "issuer_id": "your-runtime", "public_key_fingerprint": "<KID>" }
 ```
 
-Then submit a PR with `registry/issuers/your-runtime.json` and `registry/proofs/your-runtime.proof`. The CI pipeline verifies all three checks (schema, proof signature, domain verification) and auto-merges. No human approval needed. See [GOVERNANCE.md](GOVERNANCE.md) for the full model.
+Then submit a PR with `registry/issuers/your-runtime.json` and `registry/proofs/your-runtime.proof`. The CI pipeline verifies all three checks (schema, proof signature, domain verification) and auto-merges new registrations. New registrations need no human approval; changes to an existing registration are reviewed by a maintainer. See [GOVERNANCE.md](GOVERNANCE.md) for the full model.
 
 ### 2. Pick up a good first issue
 

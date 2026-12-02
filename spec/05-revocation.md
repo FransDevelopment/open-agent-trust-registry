@@ -7,7 +7,7 @@ The Open Agent Trust Registry operates two separate revocation tracks:
 
 ## The Revocation List
 
-While the main registry manifest (`registry.json`) is recompiled on every issuer or revocation change (and on a twice-hourly schedule that refreshes its 12-hour `expires_at`), the `revocations.json` file is the fast-path for emergency revocations. Changes to `revocations.json` trigger an immediate manifest recompilation on merge to main.
+While the main registry manifest (`registry.json`) is recompiled on every issuer or revocation change (and on a twice-hourly schedule that refreshes its 24-hour `expires_at`), the `revocations.json` file is the fast-path for emergency revocations. Changes to `revocations.json` trigger an immediate manifest recompilation on merge to main.
 
 ```json
 {

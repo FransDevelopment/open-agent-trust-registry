@@ -57,7 +57,7 @@ The CI pipeline automatically verifies:
 2. **Proof-of-key-ownership signature** — machine-verifiable.
 3. **Domain verification** — `agent.json` with `identity.oatr_issuer_id` or `/.well-known/agent-trust.json` resolves and matches.
 
-If all three checks pass, the PR is **automatically merged**. No human approval is required or solicited. See `GOVERNANCE.md` for the full tiered registration model.
+If all three checks pass, a PR that adds a new registration is **automatically merged**. No human approval is required or solicited. A PR that changes an existing registration (including key rotation) runs the same checks and is merged by a maintainer, because a proof cannot show that the change came from the issuer (see spec 11, section 6.6). See `GOVERNANCE.md` for the full tiered registration model.
 
 **Step 7 — Capability Review (Tier 2 — Optional)**
 New issuers are included with `capabilities_verified: false`. Community auditors may independently review and verify capability claims in a separate PR. Inclusion in the registry never depends on this step.

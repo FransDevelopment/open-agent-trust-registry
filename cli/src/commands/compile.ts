@@ -8,10 +8,11 @@ const GRACE_PERIOD_MS = 90 * 24 * 60 * 60 * 1000;
 // Lifetime of a signed manifest and revocation list. It must outlast the longest
 // gap between successful compiler runs plus mirror sync lag: GitHub drops or delays
 // most scheduled runs (observed p99 gap 6.4h), so a 1h lifetime left the published
-// registry expired most of the time. Both artifacts share one lifetime because
+// registry expired most of the time. Gaps later reached 13-16.5h (Nov-Dec 2026), past
+// a 12h lifetime, so it is now the spec maximum. Both artifacts share one lifetime because
 // clients need both unexpired: availability is bounded by the shorter lifetime and
 // the freeze-attack window by the revocation list's. Spec maximum is 24h (spec/01).
-const REGISTRY_ARTIFACT_TTL_MS = 12 * 60 * 60 * 1000;
+const REGISTRY_ARTIFACT_TTL_MS = 24 * 60 * 60 * 1000;
 
 function validateEntries(entries: Record<string, any>[]): number {
     let warnings = 0;

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Signed `manifest.json` and `revocations.json` now expire 24 hours after compilation, the spec maximum, instead of 12. Gaps between the compiler runs GitHub actually performs reached 13 to 16.5 hours, so the published registry expired between runs. A service may now use a cached copy for up to 24 hours, so a revocation can take that long to reach a service that does not re-fetch sooner.
+- A registration PR that changes an existing issuer or proof file is verified as before but merged by a maintainer, not automatically. The automatic merge is pinned to the commit that was verified.
+
 ### Fixed
 - Signed `manifest.json` and `revocations.json` now expire 12 hours after compilation instead of 1 and 2 hours. GitHub ran only about a quarter of the scheduled compiler runs, so the published registry was expired, and rejected by clients, most of the time. The compiler schedule moves off the top of the hour, and the mirroring spec's re-sync requirement now matches the artifact lifetime.
 
