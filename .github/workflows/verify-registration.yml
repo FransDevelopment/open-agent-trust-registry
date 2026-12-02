@@ -16,6 +16,11 @@ permissions:
   pull-requests: write
   actions: write
 
+# One run per PR: a new push cancels the run that checked the previous head.
+concurrency:
+  group: verify-registration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
@@ -54,24 +59,41 @@ jobs:
         run: |
           set -euo pipefail
           HEAD_REF=refs/remotes/pull-request/head
-          MERGE_BASE=$(git merge-base origin/main "$HEAD_REF")
+          # Check what the merge would actually put on main, not the PR's own
+          # history: a PR branch with crafted merges can show one change against
+          # its merge base while the real merge changes other files.
+          if ! TREE=$(git merge-tree --write-tree origin/main "$HEAD_REF"); then
+            echo "allowed=false" >> "$GITHUB_OUTPUT"
+            echo "::error::The PR does not merge cleanly into main."
+            exit 1
+          fi
+          TREE=$(printf '%s\n' "$TREE" | head -n 1)
           # One line per change: ":oldmode newmode oldsha newsha status<TAB>path".
           # Git C-quotes unusual paths ("..."), and a quoted path fails the
           # name pattern below, so tabs, newlines and quotes cannot slip through.
-          RAW=$(git diff --raw --no-renames --no-abbrev "$MERGE_BASE" "$HEAD_REF")
-          echo "Changed files:"
+          RAW=$(git diff --raw --no-renames --no-abbrev origin/main "$TREE")
+          echo "Changes the merge would make to main:"
           printf '%s\n' "$RAW"
 
-          ISSUER_RE='^registry/issuers/[a-z0-9][a-z0-9-]*[a-z0-9]\.json$'
-          PROOF_RE='^registry/proofs/[a-z0-9][a-z0-9-]*[a-z0-9]\.proof$'
+          ISSUER_RE='^registry/issuers/([a-z0-9][a-z0-9-]*[a-z0-9])\.json$'
+          PROOF_RE='^registry/proofs/([a-z0-9][a-z0-9-]*[a-z0-9])\.proof$'
           ALLOWED=true
+          MODIFIES_EXISTING=false
           PATHS=()
+          ISSUER_FILES=()
+          ISSUER_IDS=" "
+          PROOF_IDS=()
           while IFS=$'\t' read -r meta path; do
             [ -n "$meta" ] || continue
             read -r _ newmode _ _ status <<< "$meta"
             # Names must be plain issuer ids: they are later used as file
             # paths and in git arguments, so nothing else is accepted.
-            if ! [[ "$path" =~ $ISSUER_RE || "$path" =~ $PROOF_RE ]]; then
+            if [[ "$path" =~ $ISSUER_RE ]]; then
+              ISSUER_IDS+="${BASH_REMATCH[1]} "
+              ISSUER_FILES+=("$path")
+            elif [[ "$path" =~ $PROOF_RE ]]; then
+              PROOF_IDS+=("${BASH_REMATCH[1]}")
+            else
               echo "::error::PR modifies disallowed file: $path"
               ALLOWED=false
               continue
@@ -86,45 +108,61 @@ jobs:
               ALLOWED=false
             else
               PATHS+=("$path")
+              # The diff is against main, so M means the file exists on main.
+              # The proof message is fixed per issuer, so an existing proof can be
+              # reused by anyone. A change to an existing registration therefore
+              # cannot be shown to come from its owner, and goes to a maintainer.
+              if [[ "$status" == "M" ]]; then
+                MODIFIES_EXISTING=true
+              fi
             fi
           done <<< "$RAW"
 
+          # Every proof must belong to an issuer file in the same PR, so it is verified.
+          for id in ${PROOF_IDS[@]+"${PROOF_IDS[@]}"}; do
+            if [[ "$ISSUER_IDS" != *" $id "* ]]; then
+              echo "::error::registry/proofs/$id.proof has no matching registry/issuers/$id.json in this PR."
+              ALLOWED=false
+            fi
+          done
+
           echo "allowed=$ALLOWED" >> "$GITHUB_OUTPUT"
+          echo "modifies_existing=$MODIFIES_EXISTING" >> "$GITHUB_OUTPUT"
+          echo "issuer_files=${ISSUER_FILES[*]:-}" >> "$GITHUB_OUTPUT"
+          # The exact commit that was checked. The merge is pinned to it, so a
+          # push after this point cannot be merged by this run.
+          echo "head_sha=$(git rev-parse "$HEAD_REF")" >> "$GITHUB_OUTPUT"
+          # The main the merge was computed against. The merge stops if main moves.
+          echo "main_sha=$(git rev-parse origin/main)" >> "$GITHUB_OUTPUT"
           if [ "$ALLOWED" != "true" ]; then
             echo "::error::Auto-merge is only permitted for PRs that exclusively add or update issuer entries and proofs."
             echo "::error::File-scope check failed. Aborting workflow to prevent arbitrary code execution."
             exit 1
           fi
 
-          # Materialize exactly the validated files from the PR head.
+          # Materialize exactly the validated files, as the merge would leave them.
           if [ "${#PATHS[@]}" -gt 0 ]; then
-            git checkout "$HEAD_REF" -- "${PATHS[@]}"
+            git checkout "$TREE" -- "${PATHS[@]}"
           fi
 
-      # ── Step 1: Detect new/changed issuer files ────────────────────
-      - name: Detect issuer files
-        id: detect
-        run: |
-          ISSUER_FILES=$(git diff --name-only --diff-filter=AM origin/main...refs/remotes/pull-request/head -- 'registry/issuers/*.json' | tr '\n' ' ')
-          echo "issuer_files=$ISSUER_FILES" >> "$GITHUB_OUTPUT"
-          if [ -z "$ISSUER_FILES" ]; then
+          if [ "${#ISSUER_FILES[@]}" -eq 0 ]; then
             echo "::notice::No new or modified issuer files detected."
           else
-            echo "Issuer files to verify: $ISSUER_FILES"
+            echo "Issuer files to verify: ${ISSUER_FILES[*]:-}"
           fi
 
       # ── Step 2: Install verification dependency ────────────────────
       - name: Install @noble/ed25519
-        if: steps.detect.outputs.issuer_files != ''
+        if: steps.scope.outputs.issuer_files != ''
         run: npm install @noble/ed25519@3.0.0
 
       # ── Step 3: Schema + Proof + Domain verification ───────────────
       - name: Verify registration
-        if: steps.detect.outputs.issuer_files != ''
+        if: steps.scope.outputs.issuer_files != ''
         id: verify
         uses: actions/github-script@v7
         env:
-          ISSUER_FILES: ${{ steps.detect.outputs.issuer_files }}
+          ISSUER_FILES: ${{ steps.scope.outputs.issuer_files }}
         with:
           script: |
             const fs = require('fs');
@@ -178,8 +216,8 @@ jobs:
 
                 // ── Precise Modification Control ──
                 // Determine if this is a modification. If so, read the base branch version.
-                // We allow self-serve key rotations (adding/revoking) but strictly forbid 
-                // changing the `website` or `issuer_id` to prevent domain hijack takeovers.
+                // Changes to an existing registration are verified here but never
+                // auto-merged (see the scope step); `website` and `issuer_id` may not change.
                 let baseIssuer = null;
                 try {
                   const { execFileSync } = require('child_process');
@@ -527,19 +565,54 @@ jobs:
             }
 
       # ── Step 4: Auto-merge if all checks pass ─────────────────────
-      - name: Auto-merge registration
+      - name: Hold changes to an existing registration for a maintainer
         if: |
           steps.verify.outputs.all_passed == 'true' &&
-          steps.scope.outputs.allowed == 'true'
+          steps.scope.outputs.allowed == 'true' &&
+          steps.scope.outputs.modifies_existing == 'true'
         uses: actions/github-script@v7
         with:
           script: |
+            core.notice('This PR changes an existing registration, so it is not auto-merged.');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              body: 'The checks passed. This PR changes an existing registration, so a maintainer will review it before it is merged.'
+            });
+
+      - name: Auto-merge registration
+        if: |
+          steps.verify.outputs.all_passed == 'true' &&
+          steps.scope.outputs.allowed == 'true' &&
+          steps.scope.outputs.modifies_existing == 'false'
+        uses: actions/github-script@v7
+        env:
+          CHECKED_SHA: ${{ steps.scope.outputs.head_sha }}
+          CHECKED_MAIN_SHA: ${{ steps.scope.outputs.main_sha }}
+        with:
+          script: |
+            // The scope check looked at the merge into this exact main. If main has
+            // moved, the merge could differ from what was checked, so stop.
+            const { data: mainRef } = await github.rest.git.getRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: 'heads/main'
+            });
+            if (mainRef.object.sha !== process.env.CHECKED_MAIN_SHA) {
+              core.setFailed('main changed during verification. Push again or re-run this workflow.');
+              return;
+            }
+
             core.info('All verification checks passed. Auto-merging...');
 
+            // Merge only the commit that was checked. GitHub refuses the merge
+            // if the PR head has moved since.
             await github.rest.pulls.merge({
               owner: context.repo.owner,
               repo: context.repo.repo,
               pull_number: context.payload.pull_request.number,
+              sha: process.env.CHECKED_SHA,
               merge_method: 'squash',
               commit_title: `Register issuer via automated verification [auto-merge]`,
               commit_message: `Automated merge after passing all three Tier 1 checks:\n- Schema validation ✅\n- Proof-of-key-ownership ✅\n- Domain verification ✅\n\nSee spec/11-proof-of-key-ownership.md for verification protocol.`
@@ -551,11 +624,12 @@ jobs:
       # When the CI auto-merges via GITHUB_TOKEN, the resulting push
       # does NOT trigger other workflows (GitHub's loop prevention).
       # Explicitly dispatch the manifest compiler so new issuers appear
-      # in the signed manifest immediately, not on the next 50-min cycle.
+      # in the signed manifest immediately, not on the next scheduled run.
       - name: Trigger manifest compilation
         if: |
           steps.verify.outputs.all_passed == 'true' &&
-          steps.scope.outputs.allowed == 'true'
+          steps.scope.outputs.allowed == 'true' &&
+          steps.scope.outputs.modifies_existing == 'false'
         uses: actions/github-script@v7
         with:
           script: |

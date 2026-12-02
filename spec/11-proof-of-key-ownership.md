@@ -114,7 +114,7 @@ The proof demonstrates that at the time of PR submission, the submitter had acce
 
 #### 6.2 Replay protection
 
-The `issuer_id` is bound into the canonical message, preventing a proof generated for issuer A from being used to register issuer B. Since each `issuer_id` is unique in the registry, each proof is unique.
+The `issuer_id` is bound into the canonical message, preventing a proof generated for issuer A from being used to register issuer B. Since each `issuer_id` is unique in the registry, each proof is unique to its issuer. It is not unique in time: the same issuer's proof is identical every time and can be replayed by anyone, so it cannot authenticate a change to an existing registration (see 6.6).
 
 #### 6.3 No timestamp by design
 
@@ -125,7 +125,7 @@ The proof does not include a timestamp. This is intentional:
 
 #### 6.4 Key rotation
 
-When an issuer rotates their key, the old proof (signed with the old key) remains in `registry/proofs/`. This is correct:
+When an issuer rotates their key, the rotation PR replaces `registry/proofs/<issuer_id>.proof`, and the old proof (signed with the old key) remains in Git history. This is correct:
 - Proofs are point-in-time artifacts, not ongoing assertions
 - The old proof was valid at registration time and the Git history timestamps it
 - Key rotation PRs that add a new public key MUST include a new proof signed with the new key
@@ -141,6 +141,8 @@ The private key is never serialized into the proof. An Ed25519 signature cannot 
 #### 6.6 CI pipeline security
 
 The verification workflow MUST enforce file-scope restrictions: auto-merge is only permitted when the PR exclusively modifies files in `registry/issuers/` and `registry/proofs/`. If the PR touches any other path (`.github/workflows/`, `cli/`, `spec/`, etc.), auto-merge MUST be blocked. This prevents an attacker from submitting a "registration" PR that also modifies the verification workflow to skip checks.
+
+Auto-merge MUST be limited to PRs that only add new issuer and proof files. A PR that modifies an existing issuer or proof file MUST be reviewed by a maintainer: the canonical message is fixed per issuer, so an existing proof can be reused by anyone and does not show that the modification came from the issuer. The merge MUST be pinned to the commit that was verified, so a commit pushed after verification cannot be merged by that run.
 
 ---
 

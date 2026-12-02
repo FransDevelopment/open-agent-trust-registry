@@ -4,7 +4,7 @@ Issuers are strongly encouraged to rotate their signing keys proactively to mini
 
 ## Routine Key Rotation
 
-Issuers routinely rotate their active signing keys using a two-step Git Pull Request process:
+Issuers routinely rotate their active signing keys using a two-step Git Pull Request process. Each PR changes an existing registration, so CI verifies it and a maintainer merges it (see spec 11, section 6.6):
 
 **1. Deprecation Phase:**
 The active issuer submits a pull request against their file in `registry/issuers/` that:

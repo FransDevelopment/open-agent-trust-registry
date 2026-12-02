@@ -27,6 +27,8 @@ If you can cryptographically prove the following, you are **automatically includ
 
 **If all three are satisfied, the CI pipeline merges the registration automatically.** No maintainer approval is required or solicited.
 
+Tier 1 covers new registrations. A change to an existing registration, such as a key rotation or revocation, runs the same checks and is then merged by a maintainer: the proof message is the same for every proof an issuer makes, so a proof cannot show that the change came from the issuer.
+
 ### Tier 2: Capability Verification (Community Review)
 
 The `capabilities` block in each issuer entry contains claims about the runtime's behavior (supervision model, audit logging, immutable audit). These claims **cannot** be machine-verified.

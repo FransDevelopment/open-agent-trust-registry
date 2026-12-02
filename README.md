@@ -129,9 +129,9 @@ npx @open-agent-trust/cli submit \
   --github-token <YOUR_GITHUB_TOKEN>
 ```
 
-**Automated verification (Tier 1):** The CI pipeline checks three things — valid Ed25519 key, proof-of-key-ownership signature, and domain verification. If all three pass, the PR is auto-merged. No human approval required. See [GOVERNANCE.md](GOVERNANCE.md) for the full tiered model.
+**Automated verification (Tier 1):** The CI pipeline checks three things — valid Ed25519 key, proof-of-key-ownership signature, and domain verification. If all three pass, a new registration is auto-merged with no human approval. A change to an existing registration runs the same checks and is then merged by a maintainer. See [GOVERNANCE.md](GOVERNANCE.md) for the full tiered model.
 
-**Self-Serve Key Rotation:** You can use this same process to self-revoke or rotate a compromised key. The registry enforces a strict dual-anchor security model: auto-merges for modifications are cryptographically permitted *only* if your `website` and `issuer_id` remain unchanged. This definitively prevents domain hijacking takeovers while simultaneously preserving your agency for immediate incident response.
+**Key Rotation and Other Changes:** To rotate or revoke a key, or to change any other field of an existing registration, use this same process. The CI runs the same checks, but a change to an existing registration is merged by a maintainer rather than automatically: the proof message is the same for every proof an issuer makes, so a proof cannot show that the change came from the issuer. Changing `website` or `issuer_id` is not permitted.
 
 ### 6. Issue and verify attestations
 
