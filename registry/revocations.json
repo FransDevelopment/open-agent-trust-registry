@@ -1,12 +1,12 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-05T17:13:47.894Z",
-  "expires_at": "2026-12-06T17:13:47.894Z",
+  "generated_at": "2026-12-05T23:16:27.210Z",
+  "expires_at": "2026-12-06T23:16:27.210Z",
   "revoked_keys": [],
   "revoked_issuers": [],
   "signature": {
     "algorithm": "Ed25519",
     "kid": "registry-root-2026-03",
-    "value": "nYoUY3WLkxUTAFwI7Lst_mQCn-0qEmpK8HBJR6JVj9Vb3tWtlbGTHpCfOv-kds31otQObTLDZkKc9FZWWMo7Bw"
+    "value": "_OMzBGCYsi7MXm7HuH_VRQl89Yqq7wzBN2li7HzaEvTxqVdAFGH_GH6_fZh0vcGzXo8Dqevke8dFBZet-5I0CA"
   }
 }
